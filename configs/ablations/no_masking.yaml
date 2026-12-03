@@ -1,0 +1,3 @@
+# Surcharge de uda_default.yaml : seuls les paramètres changés sont listés
+use_masking: false
+out_dir: results/ablations/no_masking

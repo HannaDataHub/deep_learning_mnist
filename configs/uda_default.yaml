@@ -1,0 +1,28 @@
+# UDA sur MNIST, 100 labels. Valeurs de départ inspirées de l'article (Annexe E.2),
+# à ADAPTER : steps et batch sizes réduits car MNIST est petit.
+seed: 0
+n_labeled: 100
+n_unlabeled: null      # null = tout le reste du train (59 900) ; sinon sous-échantillon (ablation Table 6)
+steps: 5000
+batch_size_l: 32          # batch labellisé
+batch_size_u: 224         # batch non labellisé (ratio 7, comme CIFAR-10 dans l'article)
+lr: 0.03
+momentum: 0.9
+weight_decay: 5.0e-4
+cosine_schedule: true     # lr * cos(7t / 8T * pi/2)
+lambda_u: 1.0             # poids de la perte de consistance
+tau: 0.4                  # température du sharpening
+beta: 0.8                 # seuil du confidence masking
+use_masking: true
+use_sharpening: true
+tsa: exp                  # none | log | linear | exp
+strong_aug: randaugment   # randaugment | gaussian | weak
+ra_n_ops: 2
+ra_magnitude_max: 10
+ra_ops: default           # default | simple | rich (cf. augmentations.py)
+gaussian_std: 0.3         # utilisé si strong_aug: gaussian
+ema_decay: 0.0            # 0 = pas d'EMA ; 0.99-0.999 pour l'activer
+eval_every: 500
+num_workers: 2
+data_root: data
+out_dir: results/uda

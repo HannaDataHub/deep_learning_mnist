@@ -1,0 +1,9 @@
+data/
+__pycache__/
+.ipynb_checkpoints/
+checkpoints/
+*.pt
+*.pth
+.venv/
+.DS_Store
+docs/perso.md

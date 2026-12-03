@@ -1,0 +1,2 @@
+use_sharpening: false
+out_dir: results/ablations/no_sharpening

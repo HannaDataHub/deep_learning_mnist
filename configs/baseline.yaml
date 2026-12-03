@@ -1,0 +1,16 @@
+# Baseline supervisé : 100 labels seulement
+seed: 0
+n_labeled: 100
+aug: none            # none | weak | randaugment
+steps: 3000
+batch_size: 64
+lr: 0.03
+momentum: 0.9
+weight_decay: 5.0e-4
+eval_every: 500
+data_root: data
+out_dir: results/baseline
+# paramètres RandAugment (utilisés seulement si aug: randaugment)
+ra_n_ops: 2
+ra_magnitude_max: 10
+ra_ops: default

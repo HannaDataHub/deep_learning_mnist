@@ -1,0 +1,3 @@
+# "UDA vs bruit simple" : on remplace RandAugment par du bruit gaussien
+strong_aug: gaussian
+out_dir: results/ablations/gaussian_noise
