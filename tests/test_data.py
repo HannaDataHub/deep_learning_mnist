@@ -34,7 +34,10 @@ def test_masking_all_masked_gives_zero():
 def test_tsa_threshold_bounds():
     for sch in ["log", "linear", "exp"]:
         assert tsa_threshold(0, 1000, 10, sch) >= 0.1
-        assert abs(tsa_threshold(1000, 1000, 10, sch) - 1.0) < 1e-6
+        # log atteint 1 - e^-5 (soit eta ~ 0.994) à la fin, linear et exp atteignent 1 exactement
+        assert tsa_threshold(1000, 1000, 10, sch) > 0.99
+    assert abs(tsa_threshold(1000, 1000, 10, "linear") - 1.0) < 1e-6
+    assert abs(tsa_threshold(1000, 1000, 10, "exp") - 1.0) < 1e-6
 
 
 def test_supervised_loss_tsa_removes_confident():
