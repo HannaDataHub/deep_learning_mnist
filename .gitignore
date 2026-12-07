@@ -6,4 +6,4 @@ checkpoints/
 *.pth
 .venv/
 .DS_Store
-docs/perso.md
+*_PERSO.md
