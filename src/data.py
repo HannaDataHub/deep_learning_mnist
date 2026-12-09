@@ -24,8 +24,17 @@ def load_mnist(root: str = "data"):
 
 
 def split_labeled_unlabeled(targets, n_labeled: int = 100, seed: int = 0, n_classes: int = 10):
-    """Retourne (idx_labeled, idx_unlabeled). Équilibré : n_labeled // n_classes par classe."""
+    """Retourne (idx_labeled, idx_unlabeled).
+
+    Pour un sous-ensemble, le split est équilibré par classe. Si toutes les données
+    sont étiquetées (borne haute), elles sont toutes retournées : MNIST n'a pas
+    exactement le même nombre d'exemples dans chaque classe.
+    """
     targets = np.asarray(targets)
+    if n_labeled == len(targets):
+        return np.arange(len(targets)), np.array([], dtype=int)
+    if n_labeled > len(targets):
+        raise ValueError(f"n_labeled ({n_labeled}) dépasse la taille du jeu ({len(targets)})")
     per_class = n_labeled // n_classes
     rng = np.random.RandomState(seed)
     idx_l = []
