@@ -1,5 +1,8 @@
 group,mean,std,count,résumé
 upper_bound/none,1.4399999999999977,,1,1.44 ± 0.00 (n=1)
+aug_sets\rich/randaugment,9.246,2.0248654276272307,5,9.25 ± 2.02 (n=5)
+aug_sets\simple/randaugment,9.384,1.2667793809499714,5,9.38 ± 1.27 (n=5)
+aug_sets\default/randaugment,10.85,1.1358036802194276,5,10.85 ± 1.14 (n=5)
 baseline/randaugment,11.711999999999998,1.4116196371544245,5,11.71 ± 1.41 (n=5)
 baseline/weak,15.144000000000002,1.9737603704604039,5,15.14 ± 1.97 (n=5)
 baseline/none,30.866000000000003,2.7695180086072773,5,30.87 ± 2.77 (n=5)

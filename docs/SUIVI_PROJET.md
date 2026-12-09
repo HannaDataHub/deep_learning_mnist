@@ -31,3 +31,24 @@ Les mêmes commandes ont été lancées avec les seeds 1 à 4 pour chaque augmen
 - Résultats détaillés : `results/baseline/` et `results/upper_bound/`.
 - Tableau : `results/summary.csv`, généré par `src.aggregate`.
 - Figures : `results/figures/baseline_learning_curves.png` et `results/figures/baseline_final_comparison.png`, générées par `src.plot_baselines.py`.
+
+
+---
+## Suivi de mon travail — P2
+Je m'occupe des augmentations (RandAugment adapté à MNIST, bruit gaussien, figures). Ce journal résume ce que j'ai fait et où retrouver les résultats.
+
+> **Attention P1 :** `ra_ops=default` a changé (rotation ±20°, translation 0,2, cutout 0,25, contraste/luminosité 0,5). Ta baseline RandAugment (11,71 ± 1,41 %) vient de l'ancien `default` : à relancer sur les seeds 0 à 4 après merge de la PR `eva`.
+
+| Étape | Action et résultat |
+|---|---|
+| 2 — Tests | `tests/test_augmentations.py` créé ; 56 tests réussis (`pytest -q`). |
+| 2 — Visualisation | Notebook `notebooks/02_augmentations_visualisation.ipynb` ; 4 figures dans `report/figures/` (grilles simple, default, rich, par opération). |
+| 2 — Décisions | Color, Solarize et Invert exclues des jeux. Amplitudes réduites : rotation ±20°, translation 20 %, contraste/luminosité 0,5, cutout 25 %. Décision prise sur les images, pas sur l'erreur test. |
+| 2 — Jeux figés | `simple` = rotate, translate_x/y. `default` = simple + shear_x/y, sharpness, contrast, brightness, autocontrast, cutout. `rich` = default + equalize, posterize. |
+| 2 — Limites connues | Cutout peut parfois changer la classe (un 9 ressemble à un 4) ; `simple` peut sortir un chiffre du cadre (cumul rotation + translation). Risques acceptés. |
+| 2 — Mini-test supervisé | À compléter après le bloc F. |
+
+Code exécuté et résultats
+
+Commandes : `python -m src.train_baseline --config configs/baseline.yaml --seed S --set aug=randaugment ra_ops=JEU out_dir=results/aug_sets/JEU`
+Résultats : `results/aug_sets/`. Figures : `report/figures/`.
