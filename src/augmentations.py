@@ -5,13 +5,19 @@ Rappel de l'article (Annexe A.2) : RandAugment = n_ops opérations par image ; c
 tirée uniformément dans une liste, avec une magnitude dans [1, 10[ et une probabilité fixe de 0.5.
 Compromis DIVERSITÉ vs VALIDITÉ : trop fort -> le chiffre devient illisible ou change de classe.
 
+Choix figés après inspection visuelle (notebook 02_augmentations_visualisation) :
+  - Color exclue (niveaux de gris, sans objet).
+  - Solarize et Invert exclues des jeux : Solarize ne laisse que des contours, Invert change la
+    distribution fond noir / trait blanc par rapport au test. Elles restent dans ALL_OPS pour
+    l'inspection et la documentation.
+  - Amplitudes réduites : rotation ±20°, translation 20 % de l'image, contraste / luminosité
+    facteur 1 ± 0.5, cutout 25 % de l'image. Shear ±0.3 inchangé.
+  - Jeux : 'simple' (3 opérations géométriques), 'default' (utilisé pour UDA), 'rich' (+ equalize,
+    posterize).
+
 Reproductibilité : les opérations PIL utilisent le module `random`, tandis que
 transforms.RandomAffine et le bruit gaussien utilisent torch. Le script d'entraînement doit donc
 fixer random.seed(seed) ET torch.manual_seed(seed).
-
-TODO P2 (à supprimer une fois les choix figés) :
-  - vérifier visuellement la validité de chaque opération (notebook 02) et ajuster les amplitudes
-  - décider quelles opérations sont retenues pour les jeux 'simple' / 'default' / 'rich'
 """
 import random
 
@@ -29,7 +35,7 @@ def _sign(v: float) -> float:
 
 
 def rotate(img, m):
-    return img.rotate(_sign(m / 10 * 30), resample=Image.BILINEAR, fillcolor=0)               # ±30° max
+    return img.rotate(_sign(m / 10 * 20), resample=Image.BILINEAR, fillcolor=0)               # ±20° max
 
 
 def shear_x(img, m):
@@ -42,43 +48,43 @@ def shear_y(img, m):
                          resample=Image.BILINEAR, fillcolor=0)
 
 
-def translate_x(img, m):
-    return img.transform(img.size, Image.AFFINE, (1, 0, _sign(m / 10 * 0.3 * img.size[0]), 0, 1, 0),
+def translate_x(img, m):                                                                      # 20 % max (~5.6 px)
+    return img.transform(img.size, Image.AFFINE, (1, 0, _sign(m / 10 * 0.2 * img.size[0]), 0, 1, 0),
                          resample=Image.BILINEAR, fillcolor=0)
 
 
 def translate_y(img, m):
-    return img.transform(img.size, Image.AFFINE, (1, 0, 0, 0, 1, _sign(m / 10 * 0.3 * img.size[1])),
+    return img.transform(img.size, Image.AFFINE, (1, 0, 0, 0, 1, _sign(m / 10 * 0.2 * img.size[1])),
                          resample=Image.BILINEAR, fillcolor=0)
 
 
 def sharpness(img, m):    return ImageEnhance.Sharpness(img).enhance(1 + _sign(m / 10 * 0.9))
-def contrast(img, m):     return ImageEnhance.Contrast(img).enhance(1 + _sign(m / 10 * 0.9))
-def brightness(img, m):   return ImageEnhance.Brightness(img).enhance(1 + _sign(m / 10 * 0.9))
+def contrast(img, m):     return ImageEnhance.Contrast(img).enhance(1 + _sign(m / 10 * 0.5))    # facteur min 0.5
+def brightness(img, m):   return ImageEnhance.Brightness(img).enhance(1 + _sign(m / 10 * 0.5))  # facteur min 0.5
 def autocontrast(img, m): return ImageOps.autocontrast(img)
 def equalize(img, m):     return ImageOps.equalize(img)
 def posterize(img, m):    return ImageOps.posterize(img, int(8 - m / 10 * 4))                 # 8 -> 4 bits
-def solarize(img, m):     return ImageOps.solarize(img, int(256 - m / 10 * 256))
-def invert(img, m):       return ImageOps.invert(img)                                         # RISQUÉ : change fond noir/blanc
+def solarize(img, m):     return ImageOps.solarize(img, int(256 - m / 10 * 256))              # EXCLUE des jeux
+def invert(img, m):       return ImageOps.invert(img)                                         # EXCLUE des jeux
 
 
 def cutout(img, m):
-    """Carré noir (fond de MNIST) de côté jusqu'à 40 % de l'image. RISQUÉ si trop grand."""
+    """Carré noir (fond de MNIST) de côté jusqu'à 25 % de l'image."""
     img = img.copy()
     w, h = img.size
-    s = int(m / 10 * 0.4 * w)
+    s = int(m / 10 * 0.25 * w)
     x, y = random.randint(0, w - 1), random.randint(0, h - 1)
     ImageDraw.Draw(img).rectangle([x - s // 2, y - s // 2, x + s // 2, y + s // 2], fill=0)
     return img
 
 
-# 'Color' (15e opération de l'article) n'a pas de sens en niveaux de gris -> exclue, à justifier dans le rapport.
+# 'Color' (15e opération de l'article) n'a pas de sens en niveaux de gris -> exclue.
 OPS = {
     "simple":  [rotate, translate_x, translate_y],
     "default": [rotate, translate_x, translate_y, shear_x, shear_y, sharpness, contrast,
                 brightness, autocontrast, cutout],
     "rich":    [rotate, translate_x, translate_y, shear_x, shear_y, sharpness, contrast,
-                brightness, autocontrast, cutout, equalize, posterize, solarize, invert],
+                brightness, autocontrast, cutout, equalize, posterize],
 }
 
 # Toutes les opérations, par nom (inspection, tests, ablation « nombre de transformations »).
