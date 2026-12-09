@@ -9,10 +9,12 @@ Je m'occupe des données, du modèle et des baselines. Ce journal résume mes ac
 | 2026-12-09 | Étape 0 — split | Split vérifié avec la seed 0 : 100 images étiquetées (10 par chiffre) et 59 900 non étiquetées. Il est reproductible et les deux groupes ne se chevauchent pas. |
 | 2026-12-09 | Étape 0 — modèle | `SmallCNN` vérifié : pour chaque image, il produit 10 scores, un par chiffre. Il comporte 56 714 paramètres entraînables. |
 | 2026-12-09 | Étape 1 — baseline sans augmentation | Entraînement `none`, seed 0, terminé après 3 000 steps. Erreur test finale : 28,93 %. Durée : environ 4 min 45 s sur CPU. |
+| 2026-12-09 | Étape 1 — baseline avec augmentation faible | Entraînement `weak`, seed 0, terminé après 3 000 steps. Erreur test finale : 13,90 %. |
+| 2026-12-09 | Étape 1 — baseline RandAugment | Entraînement `randaugment`, seed 0, terminé après 3 000 steps. Erreur test finale : 12,84 %. |
 
 ## État actuel
 
-L'étape 0 de P1 est terminée. L'étape 1 a commencé : la première baseline est terminée.
+L'étape 0 de P1 est terminée. Les trois baselines de la seed 0 sont terminées ; il reste les quatre autres seeds de chaque baseline et la borne haute.
 
 ## À faire — Étape 1
 
