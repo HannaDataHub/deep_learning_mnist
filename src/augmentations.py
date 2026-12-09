@@ -3,9 +3,13 @@ Responsable : P2.
 
 Rappel de l'article (Annexe A.2) : RandAugment = n_ops opérations par image ; chaque opération est
 tirée uniformément dans une liste, avec une magnitude dans [1, 10[ et une probabilité fixe de 0.5.
-Compromis DIVERSITÉ vs VALIDITÉ : trop fort -> le chiffre change de classe (ex. 6 <-> 9 par rotation 180°).
+Compromis DIVERSITÉ vs VALIDITÉ : trop fort -> le chiffre devient illisible ou change de classe.
 
-TODO P2 :
+Reproductibilité : les opérations PIL utilisent le module `random`, tandis que
+transforms.RandomAffine et le bruit gaussien utilisent torch. Le script d'entraînement doit donc
+fixer random.seed(seed) ET torch.manual_seed(seed).
+
+TODO P2 (à supprimer une fois les choix figés) :
   - vérifier visuellement la validité de chaque opération (notebook 02) et ajuster les amplitudes
   - décider quelles opérations sont retenues pour les jeux 'simple' / 'default' / 'rich'
 """
@@ -24,19 +28,38 @@ def _sign(v: float) -> float:
     return v if random.random() < 0.5 else -v
 
 
-def rotate(img, m):      return img.rotate(_sign(m / 10 * 30), fillcolor=0)               # ±30° max
-def shear_x(img, m):     return img.transform(img.size, Image.AFFINE, (1, _sign(m / 10 * 0.3), 0, 0, 1, 0), fillcolor=0)
-def shear_y(img, m):     return img.transform(img.size, Image.AFFINE, (1, 0, 0, _sign(m / 10 * 0.3), 1, 0), fillcolor=0)
-def translate_x(img, m): return img.transform(img.size, Image.AFFINE, (1, 0, _sign(m / 10 * 0.3 * img.size[0]), 0, 1, 0), fillcolor=0)
-def translate_y(img, m): return img.transform(img.size, Image.AFFINE, (1, 0, 0, 0, 1, _sign(m / 10 * 0.3 * img.size[1])), fillcolor=0)
-def sharpness(img, m):   return ImageEnhance.Sharpness(img).enhance(1 + _sign(m / 10 * 0.9))
-def contrast(img, m):    return ImageEnhance.Contrast(img).enhance(1 + _sign(m / 10 * 0.9))
-def brightness(img, m):  return ImageEnhance.Brightness(img).enhance(1 + _sign(m / 10 * 0.9))
+def rotate(img, m):
+    return img.rotate(_sign(m / 10 * 30), resample=Image.BILINEAR, fillcolor=0)               # ±30° max
+
+
+def shear_x(img, m):
+    return img.transform(img.size, Image.AFFINE, (1, _sign(m / 10 * 0.3), 0, 0, 1, 0),
+                         resample=Image.BILINEAR, fillcolor=0)
+
+
+def shear_y(img, m):
+    return img.transform(img.size, Image.AFFINE, (1, 0, 0, _sign(m / 10 * 0.3), 1, 0),
+                         resample=Image.BILINEAR, fillcolor=0)
+
+
+def translate_x(img, m):
+    return img.transform(img.size, Image.AFFINE, (1, 0, _sign(m / 10 * 0.3 * img.size[0]), 0, 1, 0),
+                         resample=Image.BILINEAR, fillcolor=0)
+
+
+def translate_y(img, m):
+    return img.transform(img.size, Image.AFFINE, (1, 0, 0, 0, 1, _sign(m / 10 * 0.3 * img.size[1])),
+                         resample=Image.BILINEAR, fillcolor=0)
+
+
+def sharpness(img, m):    return ImageEnhance.Sharpness(img).enhance(1 + _sign(m / 10 * 0.9))
+def contrast(img, m):     return ImageEnhance.Contrast(img).enhance(1 + _sign(m / 10 * 0.9))
+def brightness(img, m):   return ImageEnhance.Brightness(img).enhance(1 + _sign(m / 10 * 0.9))
 def autocontrast(img, m): return ImageOps.autocontrast(img)
-def equalize(img, m):    return ImageOps.equalize(img)
-def posterize(img, m):   return ImageOps.posterize(img, int(8 - m / 10 * 4))              # 8 -> 4 bits
-def solarize(img, m):    return ImageOps.solarize(img, int(256 - m / 10 * 256))
-def invert(img, m):      return ImageOps.invert(img)                                       # RISQUÉ : change fond noir/blanc
+def equalize(img, m):     return ImageOps.equalize(img)
+def posterize(img, m):    return ImageOps.posterize(img, int(8 - m / 10 * 4))                 # 8 -> 4 bits
+def solarize(img, m):     return ImageOps.solarize(img, int(256 - m / 10 * 256))
+def invert(img, m):       return ImageOps.invert(img)                                         # RISQUÉ : change fond noir/blanc
 
 
 def cutout(img, m):
@@ -57,6 +80,16 @@ OPS = {
     "rich":    [rotate, translate_x, translate_y, shear_x, shear_y, sharpness, contrast,
                 brightness, autocontrast, cutout, equalize, posterize, solarize, invert],
 }
+
+# Toutes les opérations, par nom (inspection, tests, ablation « nombre de transformations »).
+ALL_OPS = {f.__name__: f for f in [rotate, translate_x, translate_y, shear_x, shear_y, sharpness, contrast,
+                                   brightness, autocontrast, cutout, equalize, posterize, solarize, invert]}
+
+
+def ops_subset(k: int, seed: int = 0):
+    """k opérations tirées avec une seed fixe (ablation Fig. 5). À passer en custom_ops=."""
+    rng = random.Random(seed)
+    return rng.sample(list(ALL_OPS.values()), k)
 
 
 class RandAugmentMNIST:
@@ -106,19 +139,26 @@ def get_strong_transform(kind: str, cfg: dict, normalize):
     raise ValueError(f"augmentation inconnue : {kind}")
 
 
-def save_augmentation_grid(train_set, transform, path="results/figures/aug_grid.png", n=8, n_aug=6):
-    """Figure type Fig. 2 de l'article : original + n_aug versions augmentées pour n images.
+def save_augmentation_grid(train_set, transform, path="results/figures/aug_grid.png", n_aug=7):
+    """Une ligne par chiffre 0-9 : original + n_aug versions augmentées.
     `transform` doit renvoyer une IMAGE PIL (ex. RandAugmentMNIST(...)), pas un tenseur."""
+    import os
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(n, n_aug + 1, figsize=(n_aug + 1, n))
-    for i in range(n):
-        img, y = train_set[i]
-        axes[i, 0].imshow(img, cmap="gray"); axes[i, 0].set_title(f"{y}", fontsize=7)
+    first = {}
+    for img, y in train_set:
+        first.setdefault(int(y), img)
+        if len(first) == 10:
+            break
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fig, axes = plt.subplots(10, n_aug + 1, figsize=(n_aug + 1, 10))
+    for d in range(10):
+        axes[d, 0].imshow(first[d], cmap="gray", vmin=0, vmax=255)
+        axes[d, 0].set_title(str(d), fontsize=7)
         for j in range(n_aug):
-            axes[i, j + 1].imshow(transform(img), cmap="gray")
+            axes[d, j + 1].imshow(transform(first[d]), cmap="gray", vmin=0, vmax=255)
     for ax in axes.ravel():
         ax.axis("off")
     plt.tight_layout(); plt.savefig(path, dpi=150); plt.close()
