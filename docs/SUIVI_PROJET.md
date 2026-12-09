@@ -12,6 +12,16 @@ Je m'occupe des données, du modèle et des baselines. Ce journal résume mes ac
 | 2026-12-09 | Étape 1 — baseline avec augmentation faible | Entraînement `weak`, seed 0, terminé après 3 000 steps. Erreur test finale : 13,90 %. |
 | 2026-12-09 | Étape 1 — baseline RandAugment | Entraînement `randaugment`, seed 0, terminé après 3 000 steps. Erreur test finale : 12,84 %. |
 
+Ces runs utilisent le programme déjà présent `src/train_baseline.py` ; aucun nouveau code d'entraînement n'a été créé. Commandes exécutées :
+
+```powershell
+.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set aug=none
+.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set aug=weak
+.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set aug=randaugment
+```
+
+Chaque commande enregistre son historique et son résultat final dans `results/baseline/` (`none_seed0.json`, `weak_seed0.json`, `randaugment_seed0.json`). Ces résultats sont pour l'instant locaux et ne sont pas encore poussés sur GitHub.
+
 ## État actuel
 
 L'étape 0 de P1 est terminée. Les trois baselines de la seed 0 sont terminées ; il reste les quatre autres seeds de chaque baseline et la borne haute.
