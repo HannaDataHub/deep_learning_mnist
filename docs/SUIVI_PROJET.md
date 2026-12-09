@@ -1,0 +1,33 @@
+# Suivi de mon travail — P1
+
+Je m'occupe des données, du modèle et des baselines. Ce journal résume ce que j'ai fait et où retrouver les résultats.
+
+| Étape | Action et résultat |
+|---|---|
+| 0 — Tests | Environnement installé ; 5 tests réussis. |
+| 0 — Données | MNIST chargé : 60 000 images d'entraînement et 10 000 de test. Split seed 0 vérifié : 100 images étiquetées (10 par chiffre) et 59 900 non étiquetées, reproductible et sans chevauchement. |
+| 0 — Modèle | `SmallCNN` vérifié : 10 scores par image et 56 714 paramètres entraînables. |
+| 1 — Baselines | Les variantes sans augmentation, augmentation faible et RandAugment ont été entraînées sur 5 seeds (0 à 4), 3 000 steps par run. Les moyennes d'erreur test sont respectivement **30,87 ± 2,77 %**, **15,14 ± 1,97 %** et **11,71 ± 1,41 %**. |
+| 1 — Borne haute | Entraînement sur les 60 000 labels, seed 0 : erreur test finale **1,44 %**. Le split a été adapté dans `src/data.py` pour prendre toutes les images, car MNIST n'a pas exactement le même nombre d'exemples dans chaque classe. |
+| 1 — Comparaison | Tableau, graphiques et brouillon de la section baseline préparés. Le brouillon est dans `report/section_baselines.md`, prêt à être intégré au Word final. |
+
+## Code exécuté et résultats
+
+Les entraînements ont utilisé le programme existant `src/train_baseline.py` :
+
+```powershell
+.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set aug=none
+.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set aug=weak
+.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set aug=randaugment
+```
+
+Les mêmes commandes ont été lancées avec les seeds 1 à 4 pour chaque augmentation. La borne haute a utilisé `--seed 0 --set n_labeled=60000 aug=none out_dir=results/upper_bound`.
+
+```powershell
+.venv\Scripts\python.exe -m src.aggregate --root results --csv results/summary.csv
+.venv\Scripts\python.exe -m src.plot_baselines --root results
+```
+
+- Résultats détaillés : `results/baseline/` et `results/upper_bound/`.
+- Tableau : `results/summary.csv`, généré par `src.aggregate`.
+- Figures : `results/figures/baseline_learning_curves.png` et `results/figures/baseline_final_comparison.png`, générées par `src.plot_baselines.py`.
