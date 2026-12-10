@@ -29,7 +29,10 @@ def now(device) -> float:
 
 
 def main():
-    t_script = time.perf_counter()          # début du script (pour mesurer la préparation)
+    # Mesure le temps total écoulé depuis le début du script.
+    t_script = time.perf_counter()
+
+    # Définit les paramètres acceptés en ligne de commande.
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/uda_default.yaml")
     ap.add_argument("--ablation", default=None, help="yaml de surcharge (configs/ablations/*.yaml)")
@@ -37,61 +40,92 @@ def main():
     ap.add_argument("--set", nargs="*", default=[], help="surcharges clé=valeur")
     args = ap.parse_args()
 
+    # Fusionne la configuration principale, la configuration d'ablation éventuelle
+    # et les surcharges --set. La seed passée en argument remplace celle du YAML.
     cfg = merge_configs(args.config, args.ablation, args.set)
     if args.seed is not None:
         cfg["seed"] = args.seed
+
+    # Initialise Python, NumPy et PyTorch afin d'obtenir des résultats reproductibles.
     set_seed(cfg["seed"])
     device = get_device()
 
     # --- données ---
+    # Charge MNIST puis sépare les indices labellisés et non labellisés.
     train_set, test_set = load_mnist(cfg["data_root"])
     idx_l, idx_u = split_labeled_unlabeled(train_set.targets.numpy(), cfg["n_labeled"], cfg["seed"])
-    if cfg.get("n_unlabeled"):   # ablation : réduire la quantité de non-labellisé (Table 6 de l'article)
+
+    # Ablation éventuelle : sous-échantillonne la quantité de données non labellisées.
+    if cfg.get("n_unlabeled"):
         idx_u = np.random.RandomState(cfg["seed"]).choice(idx_u, cfg["n_unlabeled"], replace=False)
+
+    # it_l fournit les batches labellisés ; it_u fournit les versions originale et augmentée.
     it_l, it_u = get_uda_loaders(train_set, idx_l, idx_u, cfg)
     test_loader = get_test_loader(test_set)
 
     # --- modèle / optimiseur ---
+    # Crée le même réseau SmallCNN pour toutes les expériences et l'envoie sur CPU ou GPU.
     model = SmallCNN().to(device)
+
+    # SGD optimise les paramètres du modèle. Le poids de décroissance limite le surapprentissage.
     opt = torch.optim.SGD(model.parameters(), lr=cfg["lr"], momentum=cfg["momentum"],
                           nesterov=True, weight_decay=cfg["weight_decay"])
+
+    # EMA est optionnelle : une valeur ema_decay > 0 conserve une moyenne des poids du modèle.
     ema = EMA(model, cfg["ema_decay"]) if cfg["ema_decay"] > 0 else None
 
+    # history conserve les mesures périodiques ; T représente le nombre total d'étapes.
     history, T = [], cfg["steps"]
     t0 = now(device)                         # début de la boucle d'entraînement
     setup_time = t0 - t_script               # chargement MNIST + création du modèle et des loaders
     eval_time = 0.0                          # temps cumulé passé dans les évaluations
+    # Boucle principale : une itération correspond à une mise à jour des poids.
     for step in range(1, T + 1):
         model.train()
+
+        # Adapte progressivement le learning rate selon une courbe cosinus si activée.
         if cfg["cosine_schedule"]:
             for g in opt.param_groups:
                 g["lr"] = cosine_lr(cfg["lr"], step, T)
 
         # --- batch labellisé et batch non labellisé ---
+        # Tire un batch contenant les vraies étiquettes et un batch non labellisé.
         x_l, y_l = next(it_l)
         x_ori, x_aug = next(it_u)
+
+        # Transfère les quatre tenseurs vers CPU ou GPU selon l'appareil disponible.
         x_l, y_l = x_l.to(device), y_l.to(device)
         x_ori, x_aug = x_ori.to(device), x_aug.to(device)
 
         # --- perte supervisée (avec TSA optionnel) ---
+        # TSA fournit un seuil progressif qui augmente les exemples supervisés autorisés.
         eta = tsa_threshold(step, T, 10, cfg["tsa"]) if cfg["tsa"] != "none" else None
         loss_sup, kept = supervised_loss(model(x_l), y_l, eta)
 
         # --- perte de consistance ---
-        # TODO P3 : BatchNorm. Ici on fait 2 forward séparés (ori puis aug). Alternative : concaténer
-        # [x_l, x_ori, x_aug] en un seul forward (comme le code officiel). A tester si instable.
+        # La branche originale produit la cible pseudo-étiquetée sans gradient.
+        # TODO P3 : BatchNorm peut nécessiter un seul forward concaténé sur [x_l, x_ori, x_aug].
         with torch.no_grad():
-            logits_ori = model(x_ori)          # cible : sans gradient
+            logits_ori = model(x_ori)
+
+        # La branche augmentée produit la prédiction qui doit rester cohérente avec la cible.
         logits_aug = model(x_aug)
         loss_uda, unmasked = consistency_loss(
             logits_ori, logits_aug, cfg["tau"], cfg["beta"], cfg["use_sharpening"], cfg["use_masking"])
 
+        # La perte totale combine supervision des données labellisées et consistance UDA.
         loss = loss_sup + cfg["lambda_u"] * loss_uda
-        opt.zero_grad(); loss.backward(); opt.step()
+        # Remet à zéro les anciens gradients, calcule les nouveaux puis met à jour les poids.
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+
+        # Met éventuellement à jour les poids EMA après chaque optimisation.
         if ema:
             ema.update(model)
 
         # --- logging / évaluation ---
+        # Évalue périodiquement, puis une dernière fois au step final.
         if step % cfg["eval_every"] == 0 or step == T:
             t_eval = now(device)
             train_time = (t_eval - t0) - eval_time        # temps d'entraînement cumulé, évaluations exclues
