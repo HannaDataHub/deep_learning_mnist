@@ -8,9 +8,17 @@ Projet de Master — prédiction des chiffres MNIST avec **100 exemples labellis
 
 ## Installation
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows : .venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 pytest -q                                              # doit passer avant tout commit
+```
+Sous Windows PowerShell :
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+pytest -q
 ```
 
 ## Reproduire les résultats
@@ -21,11 +29,30 @@ bash scripts/run_ablations.sh      # ablations (configs/ablations/*.yaml)
 ```
 Un run isolé :
 ```bash
-python -m src.train_uda --config configs/uda_default.yaml --seed 0 --set beta=0.9 tau=0.5
+python -m src.train_uda --config configs/uda_default.yaml --seed 0
 python -m src.train_uda --config configs/uda_default.yaml --ablation configs/ablations/no_tsa.yaml --seed 0
 ```
 Chaque run écrit `results/<dossier>/<nom>_seed<k>.json` (config + historique + résultat final).
 L'agrégation (moyenne ± écart-type) et les figures se font dans `notebooks/03_results_analysis.ipynb`.
+
+### Windows PowerShell
+Les scripts `.sh` nécessitent Bash. Pour lancer les baselines depuis PowerShell :
+```powershell
+for ($seed = 0; $seed -le 4; $seed++) {
+    foreach ($aug in @("none", "weak")) {
+        .\.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed $seed --set "aug=$aug"
+    }
+    .\.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed $seed --set aug=randaugment ra_ops=default out_dir=results/aug_sets/default
+}
+```
+La borne haute se lance séparément :
+```powershell
+.\.venv\Scripts\python.exe -m src.train_baseline --config configs/baseline.yaml --seed 0 --set n_labeled=60000 aug=none out_dir=results/upper_bound
+```
+Pour régénérer les figures de la section 3 avec les runs RandAugment `default` actuels :
+```powershell
+.\.venv\Scripts\python.exe -m src.plot_baselines --root results
+```
 
 ## Structure
 | Dossier | Contenu | Responsable |

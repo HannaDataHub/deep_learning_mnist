@@ -5,7 +5,12 @@ import torch
 
 @torch.no_grad()
 def evaluate(model, loader, device):
-    """Retourne dict(error=%, accuracy=%, confusion=matrice 10x10 en liste)."""
+    """Évalue le jeu complet et retourne les métriques finales.
+
+    La matrice de confusion contient les comptes bruts : ligne = classe réelle,
+    colonne = classe prédite. Sa normalisation par ligne est faite au moment
+    de produire les figures, afin de comparer les taux entre classes.
+    """
     model.eval()
     preds, targets = [], []
     for x, y in loader:

@@ -14,14 +14,18 @@ Comme repère, nous entraînons également le même modèle sur les 60 000 image
 |---|---:|---|---:|---:|
 | Baseline 1 | 100 | Aucune | 30,87 ± 2,77 % | 5 |
 | Baseline 2 | 100 | Faible, translation | 15,14 ± 1,97 % | 5 |
-| Baseline 3 | 100 | RandAugment | 11,71 ± 1,41 % | 5 |
+| Baseline 3 | 100 | RandAugment (default actuel) | 10,85 ± 1,14 % | 5 |
 | Borne haute | 60 000 | Aucune | 1,44 % | 1 |
 
 **Tableau 2 — Erreur de classification sur le test MNIST.** La moyenne et l'écart-type sont calculés sur les cinq seeds pour les baselines à 100 labels. La borne haute correspond à un seul entraînement.
 
-Les deux augmentations améliorent la baseline sans augmentation dans ces expériences. L'erreur moyenne passe de 30,87 % à 15,14 % avec l'augmentation faible, puis à 11,71 % avec RandAugment. La borne haute obtient 1,44 % avec toutes les images d'entraînement étiquetées ; elle donne un repère de performance et ne constitue pas une comparaison à quantité de labels égale.
+Les augmentations améliorent la baseline sans augmentation : l'erreur passe de 30,87 % à 15,14 % avec la translation, puis à 10,85 % avec RandAugment default. La borne haute obtient 1,44 % avec les 60 000 images d'entraînement annotées ; elle sert de repère et n'est pas directement comparable aux expériences à 100 labels. Les runs 10,85 ± 1,14 % proviennent des cinq seeds du jeu default actuel (`results/aug_sets/default/`). L'ancien résultat 11,71 ± 1,41 % correspond à l'ancien jeu d'opérations et n'est pas utilisé ici.
 
 La Figure 3 montre l'évolution de l'erreur test pendant l'entraînement, avec la moyenne et l'écart-type entre seeds. La Figure 4 compare les erreurs finales.
+
+## 3.3 Analyse
+
+Les trois résultats montrent que l'augmentation des images aide le modèle lorsqu'il ne dispose que de 100 labels. Dans le mini-test des jeux RandAugment, les erreurs moyennes sont de 9,38 ± 1,27 % pour `simple`, 10,85 ± 1,14 % pour `default` et 9,25 ± 2,02 % pour `rich` (cinq seeds chacun). `rich` obtient la plus faible moyenne, mais la variabilité entre seeds incite à ne pas surinterpréter ce faible écart.
 
 ![Figure 3 — Évolution de l'erreur test des baselines](../results/figures/baseline_learning_curves.png)
 
