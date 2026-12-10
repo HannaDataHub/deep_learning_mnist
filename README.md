@@ -4,7 +4,7 @@ Projet de Master — prédiction des chiffres MNIST avec **100 exemples labellis
 (10 par classe), en s'appuyant sur l'article *Unsupervised Data Augmentation for Consistency Training*
 (Xie et al., NeurIPS 2020, arXiv:1904.12848).
 
-**Équipe** : P1 (Prénom Nom) · P2 (…) · P3 (…) · P4 (…)
+**Équipe** : P1 (Mariam N'DIAYE) · P2 Eva BERTRAND · P3 (Precy GASSAI LEPOMA) · P4 (Hanna SYSOIEVA)
 
 ## Installation
 ```bash
