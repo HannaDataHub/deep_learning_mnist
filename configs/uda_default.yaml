@@ -15,7 +15,7 @@ tau: 0.4                  # température du sharpening
 beta: 0.8                 # seuil du confidence masking
 use_masking: true
 use_sharpening: true
-tsa: exp                  # none | log | linear | exp
+tsa: log                  # none | log | linear | exp
 strong_aug: randaugment   # randaugment | gaussian | weak
 ra_n_ops: 2
 ra_magnitude_max: 10
