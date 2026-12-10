@@ -28,6 +28,7 @@ def now(device) -> float:
 
 
 def main():
+    """Entraîne une baseline, évalue le dernier step et sauvegarde le run."""
     t_script = time.perf_counter()          # début du script (pour mesurer la préparation)
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/baseline.yaml")
@@ -61,7 +62,9 @@ def main():
         x, y = next(it_l)
         x, y = x.to(device), y.to(device)
         loss = F.cross_entropy(model(x), y)
-        opt.zero_grad(); loss.backward(); opt.step()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
 
         if step % cfg["eval_every"] == 0 or step == T:
             t_eval = now(device)

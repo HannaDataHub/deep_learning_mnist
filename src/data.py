@@ -13,11 +13,16 @@ from torchvision import datasets, transforms
 from src.augmentations import get_strong_transform, get_weak_transform
 
 MNIST_MEAN, MNIST_STD = 0.1307, 0.3081
-_normalize = transforms.Compose([transforms.ToTensor(), transforms.Normalize((MNIST_MEAN,), (MNIST_STD,))])
+_normalize = transforms.Compose(
+    [
+        transforms.ToTensor(),
+        transforms.Normalize((MNIST_MEAN,), (MNIST_STD,)),
+    ]
+)
 
 
 def load_mnist(root: str = "data"):
-    """Télécharge MNIST (non versionné dans git). Retourne (train_set, test_set) bruts (PIL)."""
+    """Télécharge MNIST si nécessaire et retourne les jeux bruts (images PIL, labels)."""
     train = datasets.MNIST(root, train=True, download=True)
     test = datasets.MNIST(root, train=False, download=True)
     return train, test
@@ -83,12 +88,17 @@ def _infinite(loader):
 
 
 def get_test_loader(test_set, batch_size: int = 1000):
+    """Construit un chargeur déterministe pour évaluer tout le jeu de test."""
     ds = LabeledDataset(test_set, np.arange(len(test_set)), _normalize)
     return DataLoader(ds, batch_size=batch_size, shuffle=False)
 
 
 def get_baseline_loader(train_set, idx_l, aug: str, batch_size: int, cfg: dict):
-    """aug in {'none', 'weak', 'randaugment'}. Retourne un itérateur infini."""
+    """Construit les batches supervisés pour une baseline.
+
+    `aug` vaut `none`, `weak` ou `randaugment`. Le loader mélange les exemples
+    labellisés et `_infinite` permet de raisonner en steps plutôt qu'en epochs.
+    """
     if aug == "none":
         tf = _normalize
     elif aug == "weak":
@@ -98,7 +108,13 @@ def get_baseline_loader(train_set, idx_l, aug: str, batch_size: int, cfg: dict):
     else:
         raise ValueError(aug)
     ds = LabeledDataset(train_set, idx_l, tf)
-    return _infinite(DataLoader(ds, batch_size=batch_size, shuffle=True, drop_last=False))
+    loader = DataLoader(
+        ds,
+        batch_size=batch_size,
+        shuffle=True,
+        drop_last=False,
+    )
+    return _infinite(loader)
 
 
 def get_uda_loaders(train_set, idx_l, idx_u, cfg: dict):
@@ -110,7 +126,19 @@ def get_uda_loaders(train_set, idx_l, idx_u, cfg: dict):
     strong = get_strong_transform(cfg["strong_aug"], cfg, normalize=_normalize)
     ds_l = LabeledDataset(train_set, idx_l, weak)
     ds_u = UnlabeledDataset(train_set, idx_u, weak, strong)
-    it_l = _infinite(DataLoader(ds_l, batch_size=cfg["batch_size_l"], shuffle=True, drop_last=False))
-    it_u = _infinite(DataLoader(ds_u, batch_size=cfg["batch_size_u"], shuffle=True, drop_last=True,
-                                num_workers=cfg.get("num_workers", 2)))
+    loader_l = DataLoader(
+        ds_l,
+        batch_size=cfg["batch_size_l"],
+        shuffle=True,
+        drop_last=False,
+    )
+    loader_u = DataLoader(
+        ds_u,
+        batch_size=cfg["batch_size_u"],
+        shuffle=True,
+        drop_last=True,
+        num_workers=cfg.get("num_workers", 2),
+    )
+    it_l = _infinite(loader_l)
+    it_u = _infinite(loader_u)
     return it_l, it_u

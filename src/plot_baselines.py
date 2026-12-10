@@ -15,9 +15,11 @@ import numpy as np
 
 
 METHODS = {
-    "none": "Sans augmentation",
-    "weak": "Augmentation faible",
-    "randaugment": "RandAugment",
+    "none": ("baseline", "Sans augmentation"),
+    "weak": ("baseline", "Augmentation faible"),
+    # La baseline RandAugment originale utilisait l'ancien jeu d'opérations.
+    # Pour le rapport, on prend les runs à jour du jeu default défini par P2.
+    "randaugment": ("aug_sets/default", "RandAugment (default actuel)"),
 }
 
 
@@ -37,7 +39,10 @@ def main():
     out_dir = root / "figures"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    runs_by_method = {name: load_runs(root, "baseline", name) for name in METHODS}
+    runs_by_method = {
+        name: load_runs(root, folder, name)
+        for name, (folder, _) in METHODS.items()
+    }
     missing = [name for name, runs in runs_by_method.items() if not runs]
     if missing:
         raise FileNotFoundError(f"Aucun résultat trouvé pour : {', '.join(missing)}")
@@ -55,7 +60,7 @@ def main():
         stds = [statistics.stdev(curve[step] for curve in curves) if len(curves) > 1 else 0.0
                 for step in steps]
         mean_arr, std_arr = np.asarray(means), np.asarray(stds)
-        ax.plot(steps, mean_arr, marker="o", label=METHODS[name], color=colors[name])
+        ax.plot(steps, mean_arr, marker="o", label=METHODS[name][1], color=colors[name])
         ax.fill_between(steps, mean_arr - std_arr, mean_arr + std_arr,
                         color=colors[name], alpha=0.18)
     ax.set(title="Erreur test pendant l'entraînement (100 labels)",
@@ -69,7 +74,7 @@ def main():
 
     # Comparaison des erreurs finales ; la borne haute n'a qu'une seed.
     names = list(METHODS)
-    labels = [METHODS[name] for name in names]
+    labels = [METHODS[name][1] for name in names]
     means = [statistics.mean(float(run["final"]["error"]) for run in runs_by_method[name])
              for name in names]
     stds = [statistics.stdev(float(run["final"]["error"]) for run in runs_by_method[name])

@@ -4,7 +4,13 @@ import torch.nn as nn
 
 
 class SmallCNN(nn.Module):
-    """Petit CNN pour MNIST 28x28 (1 canal), ~60k paramètres.
+    """CNN compact pour des images MNIST en niveaux de gris (28 x 28).
+
+    Architecture : 1->32 canaux, max-pooling, 32->64 canaux, max-pooling,
+    64->64 canaux, pooling adaptatif, dropout, puis classifieur linéaire.
+    Avec 10 classes et le dropout par défaut, le modèle a 56 714 paramètres
+    entraînables et renvoie dix logits par image.
+
     L'article utilise WRN-28-2 (1.5M params) sur CIFAR-10 : surdimensionné pour MNIST."""
 
     def __init__(self, n_classes: int = 10, dropout: float = 0.3):
