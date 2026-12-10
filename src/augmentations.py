@@ -5,6 +5,11 @@ Rappel de l'article (Annexe A.2) : RandAugment = n_ops opérations par image ; c
 tirée uniformément dans une liste, avec une magnitude dans [1, 10[ et une probabilité fixe de 0.5.
 Compromis DIVERSITÉ vs VALIDITÉ : trop fort -> le chiffre devient illisible ou change de classe.
 
+Magnitude : m est tirée dans {1, ..., 9} (soit [1, 10[). L'amplitude réelle d'une
+opération vaut m / 10 fois son amplitude maximale (ex. rotation : m = 9 -> 18°).
+Chaque opération est appliquée avec probabilité 0.5, donc une image reçoit en
+moyenne une opération (n_ops = 2 tirages, chacun appliqué une fois sur deux).
+
 Choix figés après inspection visuelle (notebook 02_augmentations_visualisation) :
   - Color exclue (niveaux de gris, sans objet).
   - Solarize et Invert exclues des jeux : Solarize ne laisse que des contours, Invert change la
@@ -38,17 +43,17 @@ def rotate(img, m):
     return img.rotate(_sign(m / 10 * 20), resample=Image.BILINEAR, fillcolor=0)               # ±20° max
 
 
-def shear_x(img, m):
+def shear_x(img, m):  # ±0.3 max, lisible à toutes les magnitudes
     return img.transform(img.size, Image.AFFINE, (1, _sign(m / 10 * 0.3), 0, 0, 1, 0),
                          resample=Image.BILINEAR, fillcolor=0)
 
 
-def shear_y(img, m):
+def shear_y(img, m):  # ±0.3 max, lisible à toutes les magnitudes
     return img.transform(img.size, Image.AFFINE, (1, 0, 0, _sign(m / 10 * 0.3), 1, 0),
                          resample=Image.BILINEAR, fillcolor=0)
 
 
-def translate_x(img, m):                                                                      # 20 % max (~5.6 px)
+def translate_x(img, m):   # 20% max (5.6 px) ; à 30%, le chiffre sortait du cadre
     return img.transform(img.size, Image.AFFINE, (1, 0, _sign(m / 10 * 0.2 * img.size[0]), 0, 1, 0),
                          resample=Image.BILINEAR, fillcolor=0)
 
@@ -58,18 +63,20 @@ def translate_y(img, m):
                          resample=Image.BILINEAR, fillcolor=0)
 
 
-def sharpness(img, m):    return ImageEnhance.Sharpness(img).enhance(1 + _sign(m / 10 * 0.9))
-def contrast(img, m):     return ImageEnhance.Contrast(img).enhance(1 + _sign(m / 10 * 0.5))    # facteur min 0.5
-def brightness(img, m):   return ImageEnhance.Brightness(img).enhance(1 + _sign(m / 10 * 0.5))  # facteur min 0.5
-def autocontrast(img, m): return ImageOps.autocontrast(img)
-def equalize(img, m):     return ImageOps.equalize(img)
-def posterize(img, m):    return ImageOps.posterize(img, int(8 - m / 10 * 4))                 # 8 -> 4 bits
-def solarize(img, m):     return ImageOps.solarize(img, int(256 - m / 10 * 256))              # EXCLUE des jeux
-def invert(img, m):       return ImageOps.invert(img)                                         # EXCLUE des jeux
+def sharpness(img, m):    return ImageEnhance.Sharpness(img).enhance(1 + _sign(m / 10 * 0.9))  # facteur 1 ± 0.9, lisible
+def contrast(img, m):     return ImageEnhance.Contrast(img).enhance(1 + _sign(m / 10 * 0.5))    # 1 ± 0.5 (min 0.55 à m = 9) ; à 1 ± 0.9, trait quasi invisible
+def brightness(img, m):   return ImageEnhance.Brightness(img).enhance(1 + _sign(m / 10 * 0.5))  # 1 ± 0.5 (min 0.55 à m = 9) ; à 1 ± 0.9, trait quasi invisible
+def autocontrast(img, m): return ImageOps.autocontrast(img)                                     # sans paramètre (m ignoré), effet faible, lisible
+def equalize(img, m):     return ImageOps.equalize(img)                                         # jeu rich seulement ; trait épaissi, parfois un peu bouché
+def posterize(img, m):    return ImageOps.posterize(img, int(8 - m / 10 * 4))                   # jeu rich seulement ; 8 -> 4 bits, effet faible
+def solarize(img, m):     return ImageOps.solarize(img, int(256 - m / 10 * 256))                # EXCLUE des jeux : ne laisse que des contours
+def invert(img, m):       return ImageOps.invert(img)                                           # EXCLUE des jeux : fond blanc / trait noir, hors distribution
 
 
 def cutout(img, m):
-    """Carré noir (fond de MNIST) de côté jusqu'à 25 % de l'image."""
+    """Carré noir (fond de MNIST), centré au hasard : côté s = int(m / 10 * 0.25 * w).
+    Le rectangle PIL est inclusif, donc il couvre s + 1 px (7 px à m = 9, soit 25 % de 28).
+    Risque résiduel : il peut effacer la boucle d'un 9, qui ressemble alors à un 4."""
     img = img.copy()
     w, h = img.size
     s = int(m / 10 * 0.25 * w)
